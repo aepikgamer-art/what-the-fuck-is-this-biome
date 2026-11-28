@@ -1,12 +1,14 @@
 package dev.khyrie.biome;
 
+import com.mojang.brigadier.Command;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.minecraft.registry.Registries;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.biome.Biome;
 
 public final class BiomeLookupMod implements ModInitializer {
     private static final String COMMAND = "whatthefuckisthisbiome";
@@ -14,21 +16,22 @@ public final class BiomeLookupMod implements ModInitializer {
     @Override
     public void onInitialize() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-            dispatcher.register(CommandManager.literal(COMMAND)
+            dispatcher.register(Commands.literal(COMMAND)
                 .executes(context -> {
-                    var player = context.getSource().getPlayerOrThrow();
-                    var world = context.getSource().getWorld();
-                    var pos = player.getBlockPos();
-                    var entry = world.getBiome(pos);
-                    Identifier id = world.getRegistryManager()
-                        .getOrThrow(net.minecraft.registry.RegistryKeys.BIOME)
-                        .getId(entry.value());
+                    CommandSourceStack source = context.getSource();
+                    var player = source.getPlayerOrException();
+                    BlockPos position = player.blockPosition();
+                    var biomeHolder = source.getLevel().getBiome(position);
+                    String biomeId = biomeHolder.unwrapKey()
+                        .map(ResourceKey::location)
+                        .map(Object::toString)
+                        .orElse("unknown biome");
 
-                    String biomeId = id == null ? "unknown" : id.toString();
-                    String displayName = entry.value().getClass().getSimpleName();
-                    Text message = Text.literal("What the fuck is this biome? It's " + biomeId + ".");
-                    context.getSource().sendFeedback(() -> message, false);
-                    return 1;
+                    source.sendSuccess(
+                        () -> Component.literal("What the fuck is this biome? It's " + biomeId + "."),
+                        false
+                    );
+                    return Command.SINGLE_SUCCESS;
                 })));
     }
 }
