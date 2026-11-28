@@ -21,17 +21,31 @@ public final class BiomeLookupMod implements ModInitializer {
                     CommandSourceStack source = context.getSource();
                     var player = source.getPlayerOrException();
                     BlockPos position = player.blockPosition();
-                    var biomeHolder = source.getLevel().getBiome(position);
-                    String biomeId = biomeHolder.unwrapKey()
-                        .map(ResourceKey::location)
+                    var biome = source.getLevel().getBiome(position);
+                    String biomeId = biome.unwrapKey()
+                        .map(ResourceKey::identifier)
                         .map(Object::toString)
-                        .orElse("unknown biome");
+                        .orElse("unknown:unknown");
 
+                    String path = biomeId.substring(biomeId.indexOf(':') + 1);
+                    String displayName = toDisplayName(path);
                     source.sendSuccess(
-                        () -> Component.literal("What the fuck is this biome? It's " + biomeId + "."),
+                        () -> Component.literal("What the fuck is this biome? You're in " + displayName + " (" + biomeId + ")."),
                         false
                     );
                     return Command.SINGLE_SUCCESS;
                 })));
+    }
+
+    private static String toDisplayName(String path) {
+        String[] words = path.replace('_', ' ').split(" ");
+        StringBuilder result = new StringBuilder();
+        for (String word : words) {
+            if (word.isEmpty()) continue;
+            if (!result.isEmpty()) result.append(' ');
+            result.append(Character.toUpperCase(word.charAt(0)));
+            if (word.length() > 1) result.append(word.substring(1));
+        }
+        return result.isEmpty() ? "Unknown" : result.toString();
     }
 }
